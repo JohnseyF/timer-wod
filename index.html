@@ -49,8 +49,12 @@ input[type=checkbox]{width:28px;height:28px;accent-color:var(--go);flex:none}
 #run.flash #clock{opacity:.35}
 #kind{font-size:clamp(28px,9vmin,56px);font-weight:800;letter-spacing:-.02em;line-height:1.1}
 #name,#next{font-size:20px;font-weight:600;min-height:27px}
-#clock{font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.05em;line-height:.95;font-size:min(35vw,52vh)}
-#clock.long{font-size:min(25vw,52vh)}
+#clock{font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.05em;line-height:.95;font-size:calc(var(--d)*.295)}
+#clock.long{font-size:calc(var(--d)*.21)}
+#dial{--d:min(90vw,54vh);position:relative;width:var(--d);height:var(--d);display:grid;place-items:center;flex:none}
+#dial svg{position:absolute;inset:0;width:100%;height:100%}
+#dial circle{fill:none;stroke:currentColor;stroke-width:4}
+#track{opacity:.16}
 #round{font-size:clamp(26px,8vmin,48px);font-weight:750;min-height:1.3em;font-variant-numeric:tabular-nums}
 #warn{font-size:15px;font-weight:600}
 .ctl{display:flex;gap:10px;width:100%;max-width:560px}
@@ -58,16 +62,24 @@ input[type=checkbox]{width:28px;height:28px;accent-color:var(--go);flex:none}
 #pause{flex:1.6;font-size:20px}
 #top{width:100%;display:flex;justify-content:space-between;align-items:center}
 #top button{font-weight:700;padding:0 6px}#left{font-variant-numeric:tabular-nums;font-weight:600}
-@media (orientation:landscape) and (max-height:500px){#name,#next{font-size:16px;min-height:0}#kind{font-size:26px}#round{font-size:24px}.ctl button{min-height:50px}#clock{font-size:min(35vw,42vh)}#clock.long{font-size:min(25vw,42vh)}}
+@media (orientation:portrait) and (max-height:600px){#dial{--d:min(90vw,44vh)}}
+@media (orientation:landscape) and (max-height:500px){
+ #run{display:grid;grid-template:"dial top" auto "dial kind" 1fr "dial info" 1fr "dial ctl" auto / auto 1fr;column-gap:28px;align-items:center}
+ #dial{--d:min(48vw,calc(100vh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));grid-area:dial}
+ #top{grid-area:top}#kindbox{grid-area:kind}#info{grid-area:info}.ctl{grid-area:ctl;max-width:none}.ctl button{min-height:58px}
+}
 </style>
 </head>
 <body>
 <main id="app" class="page"></main>
 <section id="run" hidden>
   <div id="top"><button id="exit">Salir</button><span id="left"></span></div>
-  <div><div id="kind" aria-live="polite"></div><div id="name"></div></div>
-  <div id="clock" role="timer"></div>
-  <div><div id="round"></div><div id="next"></div><div id="warn"></div></div>
+  <div id="kindbox"><div id="kind" aria-live="polite"></div><div id="name"></div></div>
+  <div id="dial">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><circle id="track" cx="50" cy="50" r="47.5"/><circle id="ring" cx="50" cy="50" r="47.5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" transform="rotate(-90 50 50)"/></svg>
+    <div id="clock" role="timer"></div>
+  </div>
+  <div id="info"><div id="round"></div><div id="next"></div><div id="warn"></div></div>
   <div class="ctl"><button id="prev">Atrás</button><button id="pause"></button><button id="skip"></button></div>
 </section>
 <script>
@@ -206,7 +218,7 @@ function tick(){
     if(!run.done){run.done=true;persist();syncLock();beep(1320,.9)}
     const secs=run.final??total(run.steps.filter(s=>s.kind!=='prep'));
     box.dataset.k='done';box.className='';
-    $('kind').textContent='Terminado';$('name').textContent='';setClock(fmt(secs));
+    $('kind').textContent='Terminado';$('name').textContent='';setClock(fmt(secs));setRing(1);
     $('round').textContent=run.laps.length?`${run.laps.length} rondas`:'';$('next').textContent='';$('left').textContent='';$('warn').textContent='';
     $('prev').hidden=$('skip').hidden=true;$('pause').textContent='Cerrar';return;
   }
@@ -215,6 +227,7 @@ function tick(){
   $('kind').textContent=paused?'En pausa':open?'Cronómetro':KIND[s.kind];
   $('name').textContent=s.name||(s.blocks>1?`Bloque ${s.block} de ${s.blocks}`:'');
   setClock(fmt(open?Math.floor(p.into):rem));
+  setRing(open?p.into%60/60:p.into/s.dur); // el cronómetro da una vuelta por minuto
   $('round').textContent=open?(run.laps.length?`Ronda ${run.laps.length+1}`:''):s.rounds>1?`Ronda ${s.round} de ${s.rounds}`:'';
   const n=run.steps[p.i+1];
   $('next').textContent=open?(run.laps.length?`Última: ${fmt(Math.floor(run.laps.at(-1)-(run.laps.at(-2)||0)))}`:'')
@@ -233,6 +246,8 @@ function tick(){
     last=key;
   }
 }
+let ringAt=0;
+function setRing(v){const c=$('ring');c.style.transition=v<ringAt?'none':'stroke-dashoffset .1s linear';c.style.strokeDashoffset=1-v;ringAt=v}
 function setClock(t){const c=$('clock');if(c.textContent!==t){c.textContent=t;c.className=t.length>5?'long':''}}
 $('pause').onclick=()=>{
   if(run.done)return quit();
